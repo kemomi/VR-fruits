@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0b0d12" />
+  <title>水果忍者 Web · 网页版</title>
+  <link rel="icon" href="data:," />
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0d12; font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif; user-select: none; touch-action: none; }
+    #app { position: fixed; inset: 0; }
+    canvas { display: block; touch-action: none; }
+    .hidden { display: none !important; }
+
+    #hud { position: fixed; inset: 0; pointer-events: none; z-index: 5; color: #fff; }
+    #score-box { position: absolute; top: 22px; left: 26px; text-shadow: 0 3px 10px rgba(0,0,0,.7); }
+    #score { font-size: 52px; font-weight: 900; line-height: 1; letter-spacing: 2px; color: #ffe27a; }
+    #best { margin-top: 6px; font-size: 13px; opacity: .85; }
+    #lives { position: absolute; top: 26px; right: 26px; display: flex; gap: 9px; }
+    .life { width: 32px; height: 32px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #ff8a75, #d62525 65%, #7d0d0d); box-shadow: 0 4px 12px rgba(0,0,0,.5), inset 0 0 0 3px rgba(255,255,255,.18); position: relative; }
+    .life.lost { background: rgba(20,20,24,.55); box-shadow: inset 0 0 0 2px rgba(255,255,255,.15); }
+    .life.lost::before, .life.lost::after { content: ""; position: absolute; left: 5px; top: 14px; width: 22px; height: 3px; background: #ff5a5a; border-radius: 2px; }
+    .life.lost::before { transform: rotate(45deg); }
+    .life.lost::after { transform: rotate(-45deg); }
+    #combo { position: absolute; top: 18%; left: 50%; transform: translateX(-50%); font-size: 44px; font-weight: 900; color: #ffb63d; text-shadow: 0 0 24px rgba(255,120,0,.8), 0 4px 0 #7a2a00; opacity: 0; white-space: nowrap; }
+    #combo.pop { animation: comboPop 1s ease-out; }
+    @keyframes comboPop { 0% { opacity: 0; transform: translateX(-50%) scale(.4) rotate(-8deg); } 20% { opacity: 1; transform: translateX(-50%) scale(1.15) rotate(3deg); } 70% { opacity: 1; transform: translateX(-50%) scale(1); } 100% { opacity: 0; transform: translateX(-50%) scale(1) translateY(-30px); } }
+    #tip { position: absolute; bottom: 18px; left: 50%; transform: translateX(-50%); font-size: 13px; letter-spacing: 1px; opacity: .55; text-align: center; width: 92%; }
+
+    .panel { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #fff; background: radial-gradient(ellipse at 50% 35%, rgba(40,52,80,.55), rgba(5,7,12,.9) 75%); backdrop-filter: blur(3px); padding: 20px; }
+    .panel h1 { font-size: clamp(38px, 9vw, 82px); font-weight: 900; letter-spacing: 6px; text-align: center; background: linear-gradient(180deg, #fff6c8, #ffb62e 55%, #ff6a1a); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 6px 18px rgba(255,120,0,.35)); }
+    .panel h2 { font-size: clamp(30px, 6vw, 42px); color: #ff6a5a; letter-spacing: 4px; }
+    .panel .sub { margin-top: 12px; font-size: clamp(11px, 2.6vw, 16px); letter-spacing: 5px; color: #9fb4d8; }
+    .panel .desc { margin-top: 24px; max-width: 560px; text-align: center; line-height: 1.9; font-size: clamp(13px, 2.8vw, 15px); color: #c9d6ea; }
+    .btn { pointer-events: auto; cursor: pointer; margin-top: 28px; border: 0; border-radius: 999px; padding: 15px 54px; font-size: clamp(18px, 4vw, 22px); font-weight: 800; letter-spacing: 5px; color: #3a1600; background: linear-gradient(180deg, #ffe98a, #ffab26); box-shadow: 0 8px 26px rgba(255,150,20,.4), inset 0 2px 0 rgba(255,255,255,.7); transition: transform .15s ease, box-shadow .15s ease; }
+    .btn:hover { transform: translateY(-3px) scale(1.03); }
+    .btn:active { transform: scale(.97); }
+    #final-score { margin-top: 18px; font-size: clamp(48px, 11vw, 64px); font-weight: 900; color: #ffe27a; }
+    #new-record { margin-top: 6px; color: #7dffb0; font-size: 18px; letter-spacing: 3px; }
+    .badge { display: inline-block; margin: 3px 5px; padding: 2px 11px; border: 1px solid rgba(255,255,255,.25); border-radius: 999px; font-size: 12px; color: #ffe27a; }
+    #offline-tag { position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%); font-size: 12px; letter-spacing: 2px; color: #7fa8d0; opacity: .7; }
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+  <div id="hud" class="hidden">
+    <div id="score-box"><div id="score">0</div><div id="best">最高分 0</div></div>
+    <div id="lives"></div>
+    <div id="combo"></div>
+    <div id="tip">按住鼠标左键 / 手指快速划过水果 · 小心炸弹 · 漏掉 3 个水果即失败</div>
+  </div>
+  <div id="menu" class="panel">
+    <h1>水果忍者 Web</h1>
+    <div class="sub">FRUIT NINJA · WEB EDITION</div>
+    <div class="desc">
+      <span class="badge">真实果肉切面</span><span class="badge">爆汁特效</span><span class="badge">单文件离线</span><br /><br />
+      按住鼠标左键（或手指）快速划过水果即可切砍。<br />
+      一刀切中多个水果可触发连击加分，切到炸弹游戏结束！<br />
+      本页面不依赖任何外部资源，可直接双击离线运行。
+    </div>
+    <button id="start-btn" class="btn">开始游戏</button>
+    <div id="offline-tag">离线单文件 · 无需安装</div>
+  </div>
+  <div id="gameover" class="panel hidden">
+    <h2 id="over-title">游戏结束</h2>
+    <div id="final-score">0</div>
+    <div id="new-record" class="hidden">新纪录！</div>
+    <button id="restart-btn" class="btn">再来一局</button>
+  </div>
+  <script type="module" src="/src/web-main.js"></script>
+</body>
+</html>
