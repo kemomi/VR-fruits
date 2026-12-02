@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>水果忍者 VR · Fruit Ninja VR</title>
+  <link rel="icon" href="data:," />
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0d12; font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif; }
+    #app { position: fixed; inset: 0; }
+    canvas { display: block; }
+    .hidden { display: none !important; }
+
+    #hud { position: fixed; inset: 0; pointer-events: none; z-index: 5; color: #fff; }
+    #score-box { position: absolute; top: 22px; left: 28px; text-shadow: 0 3px 10px rgba(0,0,0,.7); }
+    #score { font-size: 52px; font-weight: 900; line-height: 1; letter-spacing: 2px; color: #ffe27a; }
+    #best { margin-top: 6px; font-size: 14px; opacity: .85; }
+    #lives { position: absolute; top: 28px; right: 30px; display: flex; gap: 10px; }
+    .life { width: 34px; height: 34px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #ff8a75, #d62525 65%, #7d0d0d); box-shadow: 0 4px 12px rgba(0,0,0,.5), inset 0 0 0 3px rgba(255,255,255,.18); position: relative; }
+    .life.lost { background: rgba(20,20,24,.55); box-shadow: inset 0 0 0 2px rgba(255,255,255,.15); }
+    .life.lost::before, .life.lost::after { content: ""; position: absolute; left: 6px; top: 15px; width: 22px; height: 3px; background: #ff5a5a; border-radius: 2px; }
+    .life.lost::before { transform: rotate(45deg); }
+    .life.lost::after { transform: rotate(-45deg); }
+    #combo { position: absolute; top: 20%; left: 50%; transform: translateX(-50%); font-size: 46px; font-weight: 900; color: #ffb63d; text-shadow: 0 0 24px rgba(255,120,0,.8), 0 4px 0 #7a2a00; opacity: 0; }
+    #combo.pop { animation: comboPop 1s ease-out; }
+    @keyframes comboPop { 0% { opacity: 0; transform: translateX(-50%) scale(.4) rotate(-8deg); } 20% { opacity: 1; transform: translateX(-50%) scale(1.15) rotate(3deg); } 70% { opacity: 1; transform: translateX(-50%) scale(1); } 100% { opacity: 0; transform: translateX(-50%) scale(1) translateY(-30px); } }
+    #tip { position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%); font-size: 13px; letter-spacing: 2px; opacity: .55; }
+
+    .panel { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #fff; background: radial-gradient(ellipse at 50% 35%, rgba(40,52,80,.55), rgba(5,7,12,.88) 75%); backdrop-filter: blur(3px); }
+    .panel h1 { font-size: clamp(42px, 7vw, 84px); font-weight: 900; letter-spacing: 6px; background: linear-gradient(180deg, #fff6c8, #ffb62e 55%, #ff6a1a); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 6px 18px rgba(255,120,0,.35)); }
+    .panel h2 { font-size: 40px; color: #ff6a5a; letter-spacing: 4px; }
+    .panel .sub { margin-top: 12px; font-size: 16px; letter-spacing: 6px; color: #9fb4d8; }
+    .panel .desc { margin-top: 26px; max-width: 560px; text-align: center; line-height: 2; font-size: 15px; color: #c9d6ea; padding: 0 24px; }
+    .btn { pointer-events: auto; cursor: pointer; margin-top: 30px; border: 0; border-radius: 999px; padding: 16px 58px; font-size: 22px; font-weight: 800; letter-spacing: 6px; color: #3a1600; background: linear-gradient(180deg, #ffe98a, #ffab26); box-shadow: 0 8px 26px rgba(255,150,20,.4), inset 0 2px 0 rgba(255,255,255,.7); transition: transform .15s ease, box-shadow .15s ease; }
+    .btn:hover { transform: translateY(-3px) scale(1.03); box-shadow: 0 12px 34px rgba(255,150,20,.55), inset 0 2px 0 rgba(255,255,255,.7); }
+    .btn:active { transform: scale(.97); }
+    #final-score { margin-top: 18px; font-size: 64px; font-weight: 900; color: #ffe27a; }
+    #new-record { margin-top: 6px; color: #7dffb0; font-size: 18px; letter-spacing: 3px; }
+    #vr-slot { margin-top: 18px; }
+    #vr-slot button { position: static !important; transform: none !important; margin: 0 !important; }
+    .badge { display: inline-block; margin: 0 6px; padding: 2px 12px; border: 1px solid rgba(255,255,255,.25); border-radius: 999px; font-size: 13px; color: #ffe27a; }
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+  <div id="hud" class="hidden">
+    <div id="score-box"><div id="score">0</div><div id="best">最高分 0</div></div>
+    <div id="lives"></div>
+    <div id="combo"></div>
+    <div id="tip">按住鼠标左键挥刀 · 切开水果 · 小心炸弹 · 漏掉 3 个水果即失败</div>
+  </div>
+  <div id="menu" class="panel">
+    <h1>水果忍者 VR</h1>
+    <div class="sub">FRUIT NINJA · FIRST PERSON</div>
+    <div class="desc">
+      <span class="badge">VR 双刀</span><span class="badge">真实果肉切面</span><span class="badge">爆汁特效</span><br /><br />
+      电脑：按住鼠标左键快速划过水果即可切砍。<br />
+      VR：点击「进入 VR」，双手握持武士刀，挥动手柄劈砍。<br />
+      一刀切中多个水果可触发连击加分，切到炸弹游戏结束！
+    </div>
+    <button id="start-btn" class="btn">开始游戏</button>
+    <div id="vr-slot"></div>
+  </div>
+  <div id="gameover" class="panel hidden">
+    <h2 id="over-title">游戏结束</h2>
+    <div id="final-score">0</div>
+    <div id="new-record" class="hidden">新纪录！</div>
+    <button id="restart-btn" class="btn">再来一局</button>
+  </div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
